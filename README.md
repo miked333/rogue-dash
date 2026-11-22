@@ -52,7 +52,27 @@ After the first time, Rogue Dash tries to reconnect on its own when it opens. If
 
 **If the tablet has no GPS.** If the GPS Test app showed no satellites, install **Headunit Reloaded** on the tablet and connect your Pixel to it. Then open Rogue Dash settings and change **Maps button opens** to Headunit Reloaded. Maps, SiriusXM, Pocket Casts and YouTube Music all run through Android Auto there, using the phone's GPS.
 
-## The gauges
+## Choosing what the tiles show
+
+Open **Settings**. Under **Tiles**, choose what each of the six tiles shows. Tiles 1–4 also appear in split screen. There are 26 choices in four groups:
+
+- **Temperatures:** coolant, CVT fluid, intake air, outside air, catalytic converter
+- **Engine:** battery, engine load, throttle, timing advance, manifold pressure, short- and long-term fuel trim, airflow, barometric pressure, check-engine status
+- **Fuel:** trip fuel economy, live fuel economy, fuel level, range
+- **Trip:** distance, drive time, average speed, top speed, idle time, engine run time, distance since codes were cleared
+
+Range uses the fuel tank size in Settings (14.5 gallons by default; check your owner's manual).
+
+## Scan my car
+
+Once you're connected, tap **Scan my car** in Settings. The dashboard asks your Rogue which standard readings it reports and lists them. A ✓ marks the ones you can put on a tile. Any tile choice your car didn't report gets marked "(not reported)" in the menus. CVT temperature and battery voltage come from other sources, so they won't appear in the scan list.
+
+## Check-engine codes
+
+- **Read check-engine codes** lists any stored codes (like P0420), each with a link to look it up.
+- **Clear codes** turns off the check-engine light. You have to tap it twice so it can't happen by accident. Clearing a code doesn't fix the problem behind it. If the problem is still there, the light comes back. Clearing also resets your emissions readiness monitors, so don't clear codes just before an inspection.
+
+## The original six gauges
 
 | Gauge | Source | Notes |
 |---|---|---|
@@ -65,7 +85,7 @@ After the first time, Rogue Dash tries to reconnect on its own when it opens. If
 | Intake air | Engine computer | Near outside temperature when moving, higher in traffic |
 | Engine load | Engine computer | How hard the engine is working |
 
-In split screen, only the first four tiles show.
+In split screen, only tiles 1–4 show.
 
 ## If something doesn't work
 
