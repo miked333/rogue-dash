@@ -41,7 +41,15 @@ After the first time, Rogue Dash tries to reconnect on its own when it opens. If
 
 ## 4. Make it feel built-in
 
-**Split screen with Maps.** Tap the blue **Split view** button. It asks Android to open Maps beside the dashboard. If Maps opens full screen instead, your version of Chrome isn't passing that request along. In that case, set up split screen with an app pair: open the recent apps view, tap Rogue Dash's icon, and choose **Open in split screen view**. Then pick Maps. Rogue Dash switches to its compact layout automatically. To save the pair, tap the bar between the two apps and choose **Add app pair to**, then **Home screen**. One tap then opens both.
+**Switching apps in split screen.** The left side of the screen holds one app at a time, and the dashboard stays on the right:
+- Tap any app button (Maps, SiriusXM, Pocket Casts, YT Music) to open it on the left, replacing whatever was there. A blue outline marks the app currently on the left.
+- The blue button at the end shows the icon of the app you used before. Tap it to flip back, for example Maps → SiriusXM → (tap) → Maps → (tap) → SiriusXM.
+- Audio apps keep playing in the background when you switch to Maps. Maps navigation should keep running when you switch away. If switching back to Maps ever drops your route, tell me and I'll change how the Maps button opens it.
+- If you'd rather the buttons open apps full screen, change **App buttons open** in Settings.
+
+**Keeping the dashboard on the right.** Android decides which side a new app lands on. If the dashboard ends up on the left, tap the handle in the middle of the divider and tap the swap icon (two arrows). After that, app buttons keep replacing the left side. To start with that layout every time, use an app pair (below) saved with Maps on the left and Rogue Dash on the right.
+
+**Split screen with Maps.** Tap the blue **Split view** button. It opens the app you last had on the left (Maps the first time). It asks Android to open Maps beside the dashboard. If Maps opens full screen instead, your version of Chrome isn't passing that request along. In that case, set up split screen with an app pair: open the recent apps view, tap Rogue Dash's icon, and choose **Open in split screen view**. Then pick Maps. Rogue Dash switches to its compact layout automatically. To save the pair, tap the bar between the two apps and choose **Add app pair to**, then **Home screen**. One tap then opens both.
 
 **Start automatically.** Go to Settings, then **Modes and Routines**, then **Routines**, and tap **+**:
 - *If:* Charging status is **Charging** (the car powers on the USB charger)

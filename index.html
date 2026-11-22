@@ -63,6 +63,11 @@ main{flex:1;display:flex;gap:24px;min-height:0}
 nav.dock{height:min(14vh,112px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
 nav.dock a.split{background:var(--accent);color:#0E1116;font-weight:700}
 nav.dock a.split svg{stroke:#0E1116}
+nav.dock a.swap{display:none;background:var(--accent);position:relative}
+nav.dock a.swap svg{stroke:#0E1116}
+nav.dock a.swap .arrows{position:absolute;right:6px;bottom:6px;width:16px;height:16px}
+nav.dock a.swap.none{opacity:.35}
+nav.dock a.active{box-shadow:inset 0 0 0 2px var(--accent)}
 nav.dock a{background:var(--panel);border-radius:22px;display:flex;align-items:center;justify-content:center;gap:16px;padding:0 22px;color:var(--text);text-decoration:none;font-size:20px;font-weight:600}
 nav.dock a:active,.iconbtn:active,.pill:active{transform:scale(.97);background:#1F2530}
 nav.dock svg{width:34px;height:34px;flex:none}
@@ -88,8 +93,9 @@ nav.dock svg{width:34px;height:34px;flex:none}
   .tile .val{font-size:min(6vh,46px)}
   .tile .sub,.tile .bar{display:none}
   .tile.x{display:none}
-  nav.dock{height:76px;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+  nav.dock{height:76px;gap:10px;grid-template-columns:repeat(5,minmax(0,1fr))}
   nav.dock a.split{display:none}
+  nav.dock a.swap{display:flex}
   nav.dock a{font-size:0;gap:0;padding:0;border-radius:18px}
   nav.dock svg{width:30px;height:30px}
 }
@@ -169,6 +175,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <a data-app="sirius" aria-label="SiriusXM" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="#7FD3FF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>SiriusXM</a>
     <a data-app="pocketcasts" aria-label="Pocket Casts" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="#7FD3FF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Pocket Casts</a>
     <a data-app="ytmusic" aria-label="YouTube Music" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="#7FD3FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>YT Music</a>
+    <a id="swapLink" class="swap none" href="#" aria-label="Switch to previous app"><span id="swapIcon"></span><svg class="arrows" viewBox="0 0 24 24" fill="none" stroke="#0E1116" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg></a>
     <a id="splitLink" class="split" href="#" aria-label="Split view with Maps"><svg viewBox="0 0 24 24" fill="none" stroke="#0E1116" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/></svg>Split view</a>
   </nav>
 </div>
@@ -189,6 +196,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <div class="row2">
       <label class="field">Speed units<select id="sUnitsSpeed"><option value="mph">mph</option><option value="kmh">km/h</option></select></label>
       <label class="field">Temperature units<select id="sUnitsTemp"><option value="F">°F</option><option value="C">°C</option></select></label>
+      <label class="field">App buttons open<select id="sOpenBeside"><option value="1">On the left, beside the dashboard</option><option value="0">Full screen</option></select></label>
       <label class="field">Maps button opens<select id="sMapApp"><option value="maps">Google Maps</option><option value="hur">Headunit Reloaded (Android Auto)</option></select></label>
       <label class="field">Accent color<select id="sAccent"><option value="#4CC2FF">Blue</option><option value="#F5C542">Amber</option><option value="#3DDC97">Green</option><option value="#C792EA">Violet</option></select></label>
     </div>
@@ -249,7 +257,7 @@ const DEFAULTS = {
   coolWarn:225, coolHot:235, cvtWarn:210, cvtHot:230,
   cvtOn:true, cvtHeader:'7E1', cvtPid:'221103', cvtOffset:50,
   tiles:['coolant','cvt','volts','mpgTrip','iat','load'],
-  tankGal:14.5, supported:null, linkOpt:{}
+  tankGal:14.5, supported:null, linkOpt:{}, openBeside:true, recent:[]
 };
 function loadSettings(){
   try{ return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('rogueDash')||'{}')); }
@@ -746,14 +754,52 @@ function appUrl(key, adjacent){
   const flags = adjacent ? 'launchFlags=0x10001000;' : '';
   return `intent://${rest}#Intent;scheme=${scheme};${flags}package=${a.pkg};end`;
 }
+/* The left side of split screen shows one app at a time. App buttons open into
+   that side (LAUNCH_ADJACENT), replacing whatever is there, while the dashboard
+   stays put. The swap button flips back to the app you used before. */
+const compactMQ = window.matchMedia('(max-width: 760px)');
+const mapKey = () => S.mapApp==='hur' ? 'hur' : 'maps';
+const normKey = k => (k==='maps'||k==='hur') ? mapKey() : k;
+function recentApps(){ return (S.recent||[]).map(normKey).filter((k,i,a)=>LAUNCH[k] && a.indexOf(k)===i); }
 function updateLinks(){
-  document.querySelectorAll('nav.dock a[data-app]').forEach(a=>a.href=appUrl(a.dataset.app));
   const hur = S.mapApp==='hur';
-  $('mapLink').href = appUrl(hur ? 'hur' : 'maps');
-  $('splitLink').href = appUrl(hur ? 'hur' : 'maps', true);
+  $('mapLink').dataset.app = mapKey();
   $('mapLink').setAttribute('aria-label', hur ? 'Android Auto' : 'Google Maps');
   $('mapLabel').textContent = hur ? 'Android Auto' : 'Maps';
+  const beside = S.openBeside!==false;
+  const [cur, prev] = recentApps();
+  document.querySelectorAll('nav.dock a[data-app]').forEach(a=>{
+    a.href = appUrl(a.dataset.app, beside);
+    a.classList.toggle('active', compactMQ.matches && a.dataset.app===cur);
+  });
+  // Split view (full-screen layout): reopen the app you last had on the left, Maps by default
+  $('splitLink').href = appUrl(cur || mapKey(), true);
+  // Swap (split layout): shows the previous app's icon
+  const sw = $('swapLink');
+  if (prev){
+    sw.href = appUrl(prev, true); sw.classList.remove('none');
+    sw.setAttribute('aria-label', 'Switch to ' + LAUNCH[prev].name);
+    const src = document.querySelector(`nav.dock a[data-app="${prev}"] svg`);
+    $('swapIcon').innerHTML = src ? src.outerHTML : '';
+  } else {
+    sw.href = '#'; sw.classList.add('none');
+    sw.setAttribute('aria-label', 'Switch to previous app (open two apps first)');
+    $('swapIcon').innerHTML = '';
+  }
 }
+function rememberApp(k){
+  if (!k) return;
+  S.recent = [k, ...recentApps().filter(x=>x!==k)].slice(0,4);
+  saveSettings();
+  setTimeout(updateLinks, 0);   // after this tap's link has already been followed
+}
+document.querySelectorAll('nav.dock a').forEach(a=>a.addEventListener('click', e=>{
+  if (a.id==='swapLink'){ const prev = recentApps()[1]; if (!prev){ e.preventDefault(); toast('Open two apps first, then this flips between them'); return; } rememberApp(prev); }
+  else if (a.id==='splitLink') rememberApp(recentApps()[0] || mapKey());
+  else rememberApp(a.dataset.app);
+}));
+compactMQ.addEventListener('change', updateLinks);
+
 function buildLinkPickers(){
   const wrap = $('linkPickers'); wrap.textContent='';
   ['maps','sirius','pocketcasts','ytmusic'].forEach(key=>{
@@ -792,19 +838,19 @@ function buildPickers(){
     label.appendChild(sel); wrap.appendChild(label);
   }
 }
-const fieldMap = { sUnitsSpeed:'speedUnit', sUnitsTemp:'tempUnit', sMapApp:'mapApp', sAccent:'accent',
+const fieldMap = { sOpenBeside:'openBeside', sUnitsSpeed:'speedUnit', sUnitsTemp:'tempUnit', sMapApp:'mapApp', sAccent:'accent',
   sCoolWarn:'coolWarn', sCoolHot:'coolHot', sCvtWarn:'cvtWarn', sCvtHot:'cvtHot',
   sCvtHeader:'cvtHeader', sCvtPid:'cvtPid', sCvtOffset:'cvtOffset', sCvtOn:'cvtOn', sTank:'tankGal' };
 const NUMERIC = ['coolWarn','coolHot','cvtWarn','cvtHot','cvtOffset','tankGal'];
 function fillForm(){
-  for (const [id,key] of Object.entries(fieldMap)){ $(id).value = key==='cvtOn' ? (S.cvtOn?'1':'0') : S[key]; }
+  for (const [id,key] of Object.entries(fieldMap)){ $(id).value = (key==='cvtOn'||key==='openBeside') ? (S[key]?'1':'0') : S[key]; }
   buildPickers(); buildLinkPickers();
 }
 for (const [id,key] of Object.entries(fieldMap)){
   $(id).addEventListener('change', e=>{
     let v=e.target.value;
     if (NUMERIC.includes(key)) v=Number(v);
-    if (key==='cvtOn') v = v==='1';
+    if (key==='cvtOn' || key==='openBeside') v = v==='1';
     if (key==='cvtHeader'||key==='cvtPid'){ v=v.trim().toUpperCase(); cvtFails=0; }
     S[key]=v; saveSettings(); applyLook(); updateLinks(); render();
   });
