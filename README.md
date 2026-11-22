@@ -41,7 +41,7 @@ After the first time, Rogue Dash tries to reconnect on its own when it opens. If
 
 ## 4. Make it feel built-in
 
-**Split screen with Maps.** Open the recent apps view, tap Rogue Dash's icon, and choose **Open in split screen view**. Then pick Maps. Rogue Dash switches to its compact layout automatically. To save the pair, tap the bar between the two apps and choose **Add app pair to**, then **Home screen**. One tap then opens both.
+**Split screen with Maps.** Tap the blue **Split view** button. It asks Android to open Maps beside the dashboard. If Maps opens full screen instead, your version of Chrome isn't passing that request along. In that case, set up split screen with an app pair: open the recent apps view, tap Rogue Dash's icon, and choose **Open in split screen view**. Then pick Maps. Rogue Dash switches to its compact layout automatically. To save the pair, tap the bar between the two apps and choose **Add app pair to**, then **Home screen**. One tap then opens both.
 
 **Start automatically.** Go to Settings, then **Modes and Routines**, then **Routines**, and tap **+**:
 - *If:* Charging status is **Charging** (the car powers on the USB charger)
