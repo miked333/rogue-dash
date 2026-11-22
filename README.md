@@ -1,0 +1,80 @@
+# Rogue Dash: setup guide
+
+A live engine dashboard and app launcher for your 2014 Nissan Rogue, running on a Galaxy Tab A9+ in Chrome.
+
+## What's in this folder
+
+| File | What it does |
+|---|---|
+| `index.html` | The whole dashboard |
+| `manifest.webmanifest`, `icons/` | Let you install it like an app, full screen with its own icon |
+| `sw.js` | Lets it open with no internet connection |
+
+## 1. Put it online (free, about 10 minutes, one time)
+
+Chrome only lets a page use Bluetooth when the page is served over HTTPS. GitHub Pages gives you that for free.
+
+1. Create a free account at github.com.
+2. Click **+**, then **New repository**. Name it `rogue-dash`, set it to **Public**, and click **Create repository**.
+3. Click **uploading an existing file**. Drag in everything from this folder, including the `icons` folder. Then click **Commit changes**.
+4. Go to **Settings**, then **Pages**. Under "Branch", choose `main` and `/ (root)`, then click **Save**.
+5. After a minute or two, your dashboard is live at `https://YOUR-USERNAME.github.io/rogue-dash/`.
+
+To try it before you have the adapter, add `?demo` to the end of the address. It will show fake driving data.
+
+## 2. Install it on the tablet
+
+1. Open the address in **Chrome** on the tablet. Samsung Internet doesn't support Bluetooth for web pages.
+2. Open Chrome's ⋮ menu and choose **Add to Home screen**, then **Install**. It now opens full screen like an app.
+3. The first time you tap **Connect**, Android asks for **Nearby devices** permission (it may ask for location too). Allow it. Chrome needs this to find Bluetooth devices.
+
+## 3. Connect to the car
+
+1. Plug the OBDLink CX into the OBD port. It's under the dash, to the left of the steering column.
+2. Turn the key to ON or start the engine.
+3. Open Rogue Dash and tap **Tap to connect** at the top. Pick the OBDLink from the list.
+4. The dot turns green and the numbers come alive.
+
+Don't pair the adapter in Android's Bluetooth settings. Rogue Dash connects to it directly.
+
+After the first time, Rogue Dash tries to reconnect on its own when it opens. If your version of Chrome doesn't allow that, just tap the pill at the top.
+
+## 4. Make it feel built-in
+
+**Split screen with Maps.** Open the recent apps view, tap Rogue Dash's icon, and choose **Open in split screen view**. Then pick Maps. Rogue Dash switches to its compact layout automatically. To save the pair, tap the bar between the two apps and choose **Add app pair to**, then **Home screen**. One tap then opens both.
+
+**Start automatically.** Go to Settings, then **Modes and Routines**, then **Routines**, and tap **+**:
+- *If:* Charging status is **Charging** (the car powers on the USB charger)
+- *Then:* Open app → your Rogue Dash / Maps app pair
+- Add a second routine if you like: *If* charging stops, *Then* turn the screen off.
+
+**Sound.** Pair the tablet with your Rogue's radio in Bluetooth settings, the same way you'd pair a phone. Your Pixel can stay paired for calls. Some radios only play audio from one device at a time. If audio jumps between them, turn off "media audio" for the Pixel in the radio's Bluetooth settings on the phone.
+
+**If the tablet has no GPS.** If the GPS Test app showed no satellites, install **Headunit Reloaded** on the tablet and connect your Pixel to it. Then open Rogue Dash settings and change **Maps button opens** to Headunit Reloaded. Maps, SiriusXM, Pocket Casts and YouTube Music all run through Android Auto there, using the phone's GPS.
+
+## The gauges
+
+| Gauge | Source | Notes |
+|---|---|---|
+| Speed | Car's speed sensor | Usually closer to the truth than the speedometer needle |
+| RPM | Engine computer | Arc marks 6,500 to 7,000 RPM |
+| Coolant | Engine computer | Normal is roughly 190–220°F once warm. Warns at 225°F, hot at 235°F (you can change these) |
+| CVT fluid | Transmission computer (Nissan-specific) | Warns at 210°F, hot at 230°F. Sustained high temps are hard on this CVT |
+| Battery | Adapter's voltage reading | About 13.8–14.6 V with the engine running is normal |
+| Fuel economy | Calculated from airflow and speed | An estimate; compare it with a fill-up or two to see how close it runs on your car |
+| Intake air | Engine computer | Near outside temperature when moving, higher in traffic |
+| Engine load | Engine computer | How hard the engine is working |
+
+In split screen, only the first four tiles show.
+
+## If something doesn't work
+
+- **"Bluetooth not available":** you're not in Chrome, or the address doesn't start with `https://`.
+- **Adapter isn't in the list:** make sure the key is ON and the CX's light is on, and that no other app (such as the OBDLink app) is connected to it.
+- **"No answer from the car":** turn the key to ON or start the engine, then tap Connect again.
+- **CVT tile stays at "--":** the transmission isn't answering the default request (header `7E1`, request `221103`, formula A − 50). Open **Settings**, copy the **Connection log**, and send it to me. I'll work out the right request for your car.
+- **Any other problem:** the connection log in Settings shows exactly what the adapter said. Send me a screenshot of it.
+
+## Changing things later
+
+Everything is in `index.html`. To update the dashboard, upload a new copy to your GitHub repository (choose **Add file**, then **Upload files**). The tablet picks it up the next time it's online.

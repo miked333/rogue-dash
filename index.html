@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1116">
+<title>Rogue Dash</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0E1116; --panel:#171B22; --hero:#151920; --track:#252B35;
+  --text:#E8ECF1; --muted:#9AA4B2; --soft:#C4CCD6;
+  --accent:#4CC2FF; --ok:#3DDC97; --warn:#FF8A3D; --hot:#FF5C5C; --link:#7FD3FF;
+  --num:'Barlow Condensed', 'Roboto Condensed', sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:Barlow, system-ui, sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body.night{filter:brightness(.6)}
+button{font:inherit;color:inherit}
+.app{height:100%;display:flex;flex-direction:column;gap:2.2vh;padding:2.4vh 2.2vw 3vh}
+
+/* header */
+header{display:flex;align-items:center;justify-content:space-between;min-height:48px}
+.hl,.hr{display:flex;align-items:center;gap:12px}
+.brand{font-family:var(--num);font-weight:700;font-size:26px;letter-spacing:3px}
+.pill{display:flex;align-items:center;gap:8px;background:var(--panel);border:none;border-radius:999px;padding:10px 16px;font-size:15px;color:var(--soft);min-height:44px;cursor:pointer}
+.dot{width:10px;height:10px;border-radius:50%;background:#6B7480}
+.dot.on{background:var(--ok)} .dot.busy{background:#F5C542} .dot.err{background:var(--hot)} .dot.demo{background:#C792EA}
+.clock{font-family:var(--num);font-size:28px;font-weight:600;margin-right:6px}
+.iconbtn{width:48px;height:48px;border-radius:14px;border:none;background:var(--panel);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.iconbtn svg{width:22px;height:22px}
+
+/* main */
+main{flex:1;display:flex;gap:24px;min-height:0}
+.hero{flex:0 0 41%;background:var(--hero);border-radius:28px;position:relative;display:flex;align-items:center;justify-content:center;min-height:0}
+.hero svg.ring{width:min(88%,58vh);height:auto}
+.hero .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.speed{font-family:var(--num);font-weight:700;font-size:min(21vh,170px);line-height:.9;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+.sunit{font-size:22px;font-weight:600;color:var(--muted);letter-spacing:4px;margin-top:6px}
+.rpm{margin-top:3.5vh;font-family:var(--num);font-size:34px;font-weight:600;font-variant-numeric:tabular-nums}
+.rpm small{font-family:Barlow,sans-serif;font-size:18px;color:var(--muted);font-weight:500}
+.hero .foot{position:absolute;bottom:3vh;left:0;right:0;text-align:center;font-size:15px;color:var(--muted)}
+.rpmbar{display:none}
+
+.tiles{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:16px;min-height:0}
+.tile{background:var(--panel);border-radius:22px;padding:2.6vh 22px;display:flex;flex-direction:column;justify-content:space-between;min-height:0;transition:box-shadow .3s}
+.tile .lab{font-size:16px;font-weight:600;color:var(--muted);letter-spacing:1.5px;display:flex;justify-content:space-between;gap:8px;text-transform:uppercase}
+.tile .lab .st{color:var(--warn)}
+.tile.hot .lab .st{color:var(--hot)}
+.tile .val{font-family:var(--num);font-size:min(8vh,64px);font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.tile .val small{font-size:.44em;color:var(--muted)}
+.tile .sub{font-size:15px;color:var(--muted)}
+.bar{height:8px;background:var(--track);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok);border-radius:4px;transition:width .4s}
+.tile.warn{box-shadow:inset 0 0 0 2px var(--warn)} .tile.warn .bar i{background:var(--warn)}
+.tile.hot{box-shadow:inset 0 0 0 3px var(--hot)} .tile.hot .bar i{background:var(--hot)}
+.tile.accentbar .bar i{background:var(--accent)}
+
+/* dock */
+nav.dock{height:min(14vh,112px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+nav.dock a{background:var(--panel);border-radius:22px;display:flex;align-items:center;justify-content:center;gap:16px;padding:0 22px;color:var(--text);text-decoration:none;font-size:20px;font-weight:600}
+nav.dock a:active,.iconbtn:active,.pill:active{transform:scale(.97);background:#1F2530}
+nav.dock svg{width:34px;height:34px;flex:none}
+
+/* compact: when the tablet is in split screen */
+@media (max-width: 760px){
+  .app{gap:14px;padding:16px}
+  .brand,.pill .ptxt-long,#hotspotPill{display:none}
+  main{flex-direction:column;gap:12px}
+  .hero{flex:0 0 auto;padding:20px 22px;align-items:stretch;justify-content:flex-start;flex-direction:column;gap:12px}
+  .hero svg.ring,.hero .foot{display:none}
+  .hero .center{position:static;flex-direction:row;align-items:baseline;justify-content:flex-start;gap:12px}
+  .speed{font-size:min(16vh,128px)}
+  .rpm{display:none}
+  .rpmbar{display:flex;flex-direction:column;gap:8px}
+  .rpmbar .row{display:flex;justify-content:space-between;font-size:15px;color:var(--muted)}
+  .rpmbar .row b{color:var(--text)}
+  .rpmbar .bar{height:12px}
+  .rpmbar .bar i{background:var(--accent)}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:12px}
+  .tile{padding:14px 16px;border-radius:18px}
+  .tile .lab{font-size:14px}
+  .tile .val{font-size:min(6vh,46px)}
+  .tile .sub,.tile .bar{display:none}
+  .tile.x{display:none}
+  nav.dock{height:76px;gap:10px}
+  nav.dock a{font-size:0;gap:0;padding:0;border-radius:18px}
+  nav.dock svg{width:30px;height:30px}
+}
+
+/* settings */
+dialog{background:#141820;color:var(--text);border:1px solid #2A313C;border-radius:24px;padding:0;width:min(680px,94vw);max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dlg{padding:26px 28px;display:flex;flex-direction:column;gap:18px;overflow:auto;max-height:90vh;-webkit-user-select:text;user-select:text}
+.dlg h2{margin:0;font-size:26px}
+.dlg h3{margin:8px 0 0;font-size:15px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.field{display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--soft)}
+.field input,.field select{background:#0E1116;color:var(--text);border:1px solid #2A313C;border-radius:12px;padding:12px;font-size:17px;min-height:48px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.btn{background:var(--panel);border:none;border-radius:14px;padding:14px 20px;font-size:17px;font-weight:600;min-height:48px;cursor:pointer}
+.btn.primary{background:var(--accent);color:#0E1116}
+.note{font-size:14px;color:var(--muted);line-height:1.45;margin:0}
+.log{background:#0A0C10;border-radius:12px;padding:12px;font:13px/1.4 ui-monospace,monospace;color:#AAB4C0;height:140px;overflow:auto;white-space:pre-wrap}
+.toast{position:fixed;left:50%;bottom:22vh;transform:translateX(-50%);background:#232A35;color:var(--text);padding:14px 22px;border-radius:14px;font-size:17px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:80vw;text-align:center}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="hl">
+      <span class="brand">ROGUE</span>
+      <button class="pill" id="obdPill" aria-label="OBD connection, tap to connect"><span class="dot" id="obdDot"></span><span id="obdText">Tap to connect</span></button>
+      <span class="pill" id="hotspotPill" style="cursor:default"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg><span id="netText">Online</span></span>
+    </div>
+    <div class="hr">
+      <span class="clock" id="clock">--:--</span>
+      <button class="iconbtn" id="nightBtn" aria-label="Night mode"><svg viewBox="0 0 24 24" fill="none" stroke="#E8ECF1" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+      <button class="iconbtn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="#E8ECF1" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-label="Speed and RPM">
+      <svg class="ring" viewBox="0 0 440 440" role="img" aria-label="RPM gauge">
+        <circle cx="220" cy="220" r="180" fill="none" stroke="#252B35" stroke-width="22" stroke-linecap="round" stroke-dasharray="848 1131" transform="rotate(135 220 220)"/>
+        <circle cx="220" cy="220" r="180" fill="none" stroke="#FF8A3D" stroke-width="22" stroke-dasharray="61 1131" stroke-dashoffset="-787" transform="rotate(135 220 220)" opacity=".35"/>
+        <circle id="rpmArc" cx="220" cy="220" r="180" fill="none" stroke="var(--accent)" stroke-width="22" stroke-linecap="round" stroke-dasharray="0 1131" transform="rotate(135 220 220)" style="transition:stroke-dasharray .25s linear"/>
+      </svg>
+      <div class="center">
+        <span class="speed" id="speed">--</span>
+        <span class="sunit" id="speedUnit">MPH</span>
+        <span class="rpm"><span id="rpm">--</span> <small>RPM</small></span>
+      </div>
+      <div class="rpmbar"><div class="row"><span>RPM</span><b id="rpm2">--</b></div><div class="bar"><i id="rpmBar2"></i></div></div>
+      <span class="foot">Speed from your car's computer, not GPS</span>
+    </section>
+
+    <section class="tiles" aria-label="Engine data">
+      <div class="tile" id="t-coolant"><span class="lab">Coolant <span class="st"></span></span><span class="val"><span class="v">--</span><small class="u">°F</small></span><div class="bar"><i></i></div></div>
+      <div class="tile" id="t-cvt"><span class="lab">CVT fluid <span class="st"></span></span><span class="val"><span class="v">--</span><small class="u">°F</small></span><div class="bar"><i></i></div></div>
+      <div class="tile" id="t-volt"><span class="lab">Battery <span class="st"></span></span><span class="val"><span class="v">--</span><small> V</small></span><span class="sub">Waiting for data</span></div>
+      <div class="tile" id="t-mpg"><span class="lab">Fuel economy</span><span class="val"><span class="v">--</span><small> mpg</small></span><span class="sub">This trip · estimated</span></div>
+      <div class="tile x" id="t-iat"><span class="lab">Intake air</span><span class="val"><span class="v">--</span><small class="u">°F</small></span><span class="sub">Outside air estimate</span></div>
+      <div class="tile x accentbar" id="t-load"><span class="lab">Engine load</span><span class="val"><span class="v">--</span><small>%</small></span><div class="bar"><i></i></div></div>
+    </section>
+  </main>
+
+  <nav class="dock" aria-label="Apps">
+    <a id="mapLink" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="#7FD3FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="mapLabel">Maps</span></a>
+    <a data-pkg="com.sirius" aria-label="SiriusXM" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="#7FD3FF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>SiriusXM</a>
+    <a data-pkg="au.com.shiftyjelly.pocketcasts" aria-label="Pocket Casts" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="#7FD3FF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Pocket Casts</a>
+    <a data-pkg="com.google.android.apps.youtube.music" aria-label="YouTube Music" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="#7FD3FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>YT Music</a>
+  </nav>
+</div>
+
+<dialog id="settings">
+  <form method="dialog" class="dlg">
+    <h2>Settings</h2>
+
+    <h3>Connection</h3>
+    <div class="btns">
+      <button type="button" class="btn primary" id="connectBtn">Connect OBD adapter</button>
+      <button type="button" class="btn" id="disconnectBtn">Disconnect</button>
+      <button type="button" class="btn" id="demoBtn">Demo mode</button>
+    </div>
+    <p class="note">Plug the OBDLink CX into the port under the dash, turn the key on, then tap Connect and pick the adapter from the list. Demo mode shows fake data so you can try the screen without the car.</p>
+
+    <h3>Display</h3>
+    <div class="row2">
+      <label class="field">Speed units<select id="sUnitsSpeed"><option value="mph">mph</option><option value="kmh">km/h</option></select></label>
+      <label class="field">Temperature units<select id="sUnitsTemp"><option value="F">°F</option><option value="C">°C</option></select></label>
+      <label class="field">Maps button opens<select id="sMapApp"><option value="maps">Google Maps</option><option value="hur">Headunit Reloaded (Android Auto)</option></select></label>
+      <label class="field">Accent color<select id="sAccent"><option value="#4CC2FF">Blue</option><option value="#F5C542">Amber</option><option value="#3DDC97">Green</option><option value="#C792EA">Violet</option></select></label>
+    </div>
+
+    <h3>Warning limits (°F)</h3>
+    <div class="row2">
+      <label class="field">Coolant warn at<input id="sCoolWarn" type="number" inputmode="numeric"></label>
+      <label class="field">Coolant hot at<input id="sCoolHot" type="number" inputmode="numeric"></label>
+      <label class="field">CVT fluid warn at<input id="sCvtWarn" type="number" inputmode="numeric"></label>
+      <label class="field">CVT fluid hot at<input id="sCvtHot" type="number" inputmode="numeric"></label>
+    </div>
+
+    <h3>Nissan CVT temperature (advanced)</h3>
+    <div class="row2">
+      <label class="field">Module header<input id="sCvtHeader" type="text"></label>
+      <label class="field">Request (mode 22 PID)<input id="sCvtPid" type="text"></label>
+      <label class="field">Formula offset (°C = A − offset)<input id="sCvtOffset" type="number"></label>
+      <label class="field">Enabled<select id="sCvtOn"><option value="1">On</option><option value="0">Off</option></select></label>
+    </div>
+    <p class="note">These defaults are the values commonly used for Nissan CVTs. If the CVT tile stays at "--" while connected, the car isn't answering this request, so try the alternatives in the README.</p>
+
+    <h3>Connection log</h3>
+    <div class="log" id="log"></div>
+
+    <div class="btns">
+      <button type="button" class="btn" id="resetTripBtn">Reset trip</button>
+      <button class="btn primary" id="closeBtn" value="close">Done</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* ---------- settings ---------- */
+const DEFAULTS = {
+  speedUnit:'mph', tempUnit:'F', mapApp:'maps', accent:'#4CC2FF', night:false,
+  coolWarn:225, coolHot:235, cvtWarn:210, cvtHot:230,
+  cvtOn:true, cvtHeader:'7E1', cvtPid:'221103', cvtOffset:50
+};
+function loadSettings(){
+  try{ return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('rogueDash')||'{}')); }
+  catch(e){ return Object.assign({}, DEFAULTS); }
+}
+let S = loadSettings();
+function saveSettings(){ try{ localStorage.setItem('rogueDash', JSON.stringify(S)); }catch(e){} }
+
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+function log(msg){
+  const t = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  logEl.textContent += `[${t}] ${msg}\n`;
+  if (logEl.textContent.length > 20000) logEl.textContent = logEl.textContent.slice(-15000);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+let toastTimer;
+function toast(msg){ const el=$('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),3200); }
+
+/* ---------- live values (metric internally) ---------- */
+const V = { speedKmh:null, rpm:null, coolantC:null, cvtC:null, volts:null, loadPct:null, iatC:null, mafGs:null };
+const trip = { miles:0, gallons:0, last:null };
+
+const cToF = c => c*9/5+32;
+const fmtTemp = c => c==null ? '--' : Math.round(S.tempUnit==='F' ? cToF(c) : c);
+
+function setTile(id, value, opts={}){
+  const el = $(id);
+  el.querySelector('.v').textContent = value;
+  if (opts.bar!=null){ const b=el.querySelector('.bar i'); if(b) b.style.width = Math.max(0,Math.min(100,opts.bar))+'%'; }
+  if (opts.sub!=null){ const s=el.querySelector('.sub'); if(s) s.textContent = opts.sub; }
+  el.classList.toggle('warn', opts.state==='warn');
+  el.classList.toggle('hot', opts.state==='hot');
+  const st = el.querySelector('.st'); if (st) st.textContent = opts.state==='hot' ? 'HOT' : opts.state==='warn' ? 'WARM' : '';
+}
+function tempState(c, warnF, hotF){
+  if (c==null) return null; const f=cToF(c);
+  return f>=hotF ? 'hot' : f>=warnF ? 'warn' : null;
+}
+
+function render(){
+  // speed + rpm
+  const spd = V.speedKmh==null ? '--' : Math.round(S.speedUnit==='mph' ? V.speedKmh*0.621371 : V.speedKmh);
+  $('speed').textContent = spd;
+  $('speedUnit').textContent = S.speedUnit==='mph' ? 'MPH' : 'KM/H';
+  const rpmTxt = V.rpm==null ? '--' : Math.round(V.rpm/10)*10;
+  $('rpm').textContent = $('rpm2').textContent = rpmTxt.toLocaleString ? rpmTxt.toLocaleString() : rpmTxt;
+  const frac = V.rpm==null ? 0 : Math.min(1, V.rpm/7000);
+  $('rpmArc').setAttribute('stroke-dasharray', `${(848*frac).toFixed(1)} 1131`);
+  $('rpmBar2').style.width = (frac*100)+'%';
+
+  document.querySelectorAll('.u').forEach(u => u.textContent = S.tempUnit==='F' ? '°F' : '°C');
+
+  // coolant: bar spans 100–260°F
+  setTile('t-coolant', fmtTemp(V.coolantC), {
+    bar: V.coolantC==null?0:(cToF(V.coolantC)-100)/160*100,
+    state: tempState(V.coolantC, S.coolWarn, S.coolHot)
+  });
+  setTile('t-cvt', fmtTemp(V.cvtC), {
+    bar: V.cvtC==null?0:(cToF(V.cvtC)-60)/200*100,
+    state: tempState(V.cvtC, S.cvtWarn, S.cvtHot)
+  });
+  let vSub='Waiting for data', vState=null;
+  if (V.volts!=null){
+    if (V.volts < 12.2){ vSub='Low: check battery'; vState='hot'; }
+    else if (V.volts < 13.2 && (V.rpm||0) > 400){ vSub='Not charging much'; vState='warn'; }
+    else if ((V.rpm||0) > 400){ vSub='Charging normally'; }
+    else vSub='Engine off';
+  }
+  setTile('t-volt', V.volts==null?'--':V.volts.toFixed(1), {sub:vSub, state:vState});
+  const mpg = trip.gallons > 0.002 ? (trip.miles/trip.gallons) : null;
+  setTile('t-mpg', mpg==null?'--':Math.min(99.9,mpg).toFixed(1), {sub: V.mafGs==null && !demo ? 'Needs airflow data' : `This trip · ${trip.miles.toFixed(1)} mi · estimated`});
+  setTile('t-iat', fmtTemp(V.iatC), {});
+  setTile('t-load', V.loadPct==null?'--':Math.round(V.loadPct), {bar:V.loadPct||0});
+}
+
+/* fuel economy: gasoline, stoich 14.7:1, ~2,790 g per US gallon */
+function integrateTrip(){
+  const now = performance.now();
+  if (trip.last!=null && V.speedKmh!=null){
+    const dtH = (now - trip.last)/3600000;
+    if (dtH > 0 && dtH < 0.01){
+      trip.miles += V.speedKmh*0.621371*dtH;
+      if (V.mafGs!=null) trip.gallons += (V.mafGs*3600/(14.7*2790))*dtH;
+    }
+  }
+  trip.last = now;
+}
+
+/* ---------- connection state UI ---------- */
+function setConn(state, text){
+  const d=$('obdDot'); d.className='dot'+(state?' '+state:'');
+  $('obdText').textContent=text;
+}
+
+/* ---------- Bluetooth LE / ELM327 ---------- */
+// GATT services used by common BLE OBD adapters (OBDLink CX, Vgate, Veepeak, etc.)
+const OBD_SERVICES = [0xfff0, 0xffe0, 0x18f0, 0xffb0, 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '0000fff0-0000-1000-8000-00805f9b34fb'];
+let device=null, rxChar=null, txChar=null, txNoResp=false;
+let rxBuf='', pending=null, running=false, demo=false, demoTimer=null;
+const enc=new TextEncoder(), dec=new TextDecoder();
+
+function onNotify(e){
+  rxBuf += dec.decode(e.target.value);
+  const i = rxBuf.indexOf('>');
+  if (i>=0 && pending){
+    const resp = rxBuf.slice(0,i); rxBuf = rxBuf.slice(i+1);
+    const p = pending; pending=null; clearTimeout(p.timer); p.resolve(resp);
+  }
+}
+function send(cmd, timeout=2500){
+  return new Promise(async (resolve, reject)=>{
+    if (!txChar) return reject(new Error('not connected'));
+    rxBuf='';
+    pending={resolve, timer:setTimeout(()=>{ pending=null; resolve('TIMEOUT'); }, timeout)};
+    try{
+      const data = enc.encode(cmd+'\r');
+      for (let o=0;o<data.length;o+=20){
+        const chunk=data.slice(o,o+20);
+        if (txNoResp) await txChar.writeValueWithoutResponse(chunk); else await txChar.writeValue(chunk);
+      }
+    }catch(err){ clearTimeout(pending&&pending.timer); pending=null; reject(err); }
+  });
+}
+function clean(r){ return r.replace(/SEARCHING\.\.\./g,'').replace(/[\s\x00]/g,'').toUpperCase(); }
+// returns data bytes after the "41xx" (or other) response prefix
+function bytesAfter(resp, prefix){
+  const c=clean(resp); const i=c.indexOf(prefix);
+  if (i<0) return null;
+  const hex=c.slice(i+prefix.length).match(/^[0-9A-F]+/); if(!hex) return null;
+  const out=[]; for(let k=0;k+1<hex[0].length;k+=2) out.push(parseInt(hex[0].substr(k,2),16));
+  return out;
+}
+
+const PIDS = {
+  '0D': b => V.speedKmh = b[0],
+  '0C': b => V.rpm = (b[0]*256+b[1])/4,
+  '05': b => V.coolantC = b[0]-40,
+  '04': b => V.loadPct = b[0]*100/255,
+  '0F': b => V.iatC = b[0]-40,
+  '10': b => V.mafGs = (b[0]*256+b[1])/100,
+};
+const unsupported = new Set();
+async function readPid(pid){
+  if (unsupported.has(pid)) return;
+  const r = await send('01'+pid);
+  const b = bytesAfter(r, '41'+pid);
+  if (b && b.length) { PIDS[pid](b); }
+  else if (/NODATA|\?|ERROR/.test(clean(r))) { unsupported.add(pid); log(`PID 01${pid} not supported (${clean(r)})`); }
+}
+let cvtFails=0;
+async function readCvt(){
+  if (!S.cvtOn || cvtFails>=5) return;
+  await send('ATSH'+S.cvtHeader);
+  const pid = S.cvtPid.toUpperCase();
+  const r = await send(pid, 1500);
+  await send('ATSH7DF');
+  const b = bytesAfter(r, '6'+pid.slice(1));
+  if (b && b.length){ V.cvtC = b[0]-Number(S.cvtOffset); cvtFails=0; }
+  else { cvtFails++; if (cvtFails===5) log(`CVT request ${pid} @ ${S.cvtHeader} got no answer (${clean(r)}). Stopped asking; check settings.`); }
+}
+async function readVolts(){
+  const r = clean(await send('ATRV'));
+  const m = r.match(/(\d+\.\d)V?/); if (m) V.volts = parseFloat(m[1]);
+}
+
+async function pollLoop(){
+  running=true; let n=0;
+  while (running && txChar){
+    try{
+      await readPid('0D'); await readPid('0C');
+      if (n%2===0){ await readPid('10'); await readPid('04'); }
+      if (n%10===0){ await readPid('05'); await readPid('0F'); await readVolts(); }
+      if (n%20===5){ await readCvt(); }
+      integrateTrip(); render(); n++;
+    }catch(err){ log('Read error: '+err.message); await new Promise(r=>setTimeout(r,500)); if(!device||!device.gatt.connected) break; }
+  }
+  running=false;
+}
+
+async function initElm(){
+  setConn('busy','Starting adapter…');
+  for (const c of ['ATZ','ATE0','ATL0','ATS0','ATH0','ATAT1','ATSP0']){
+    const r = await send(c, c==='ATZ'?4000:2000); log(`${c} → ${clean(r)}`);
+  }
+  const r = await send('0100', 8000); log(`0100 → ${clean(r)}`);
+  if (!/4100/.test(clean(r))){ throw new Error('No answer from the car. Is the key in ON or the engine running?'); }
+  log('Protocol: '+clean(await send('ATDPN')));
+}
+
+async function attach(dev){
+  device = dev;
+  device.addEventListener('gattserverdisconnected', onDisconnected);
+  setConn('busy','Connecting…'); log('Connecting to '+(dev.name||'adapter'));
+  const server = await device.gatt.connect();
+  const services = await server.getPrimaryServices();
+  rxChar=txChar=null;
+  for (const s of services){
+    let chars; try{ chars = await s.getCharacteristics(); }catch(e){ continue; }
+    const n = chars.find(c=>c.properties.notify||c.properties.indicate);
+    const w = chars.find(c=>c.properties.write||c.properties.writeWithoutResponse);
+    if (n && w){ rxChar=n; txChar=w; log('Using service '+s.uuid); break; }
+  }
+  if (!rxChar) throw new Error('Could not find the OBD data channel on this device.');
+  txNoResp = !txChar.properties.write && txChar.properties.writeWithoutResponse;
+  await rxChar.startNotifications();
+  rxChar.addEventListener('characteristicvaluechanged', onNotify);
+  await initElm();
+  setConn('on', (dev.name||'OBD')+' connected');
+  toast('Connected to your Rogue');
+  requestWake();
+  pollLoop();
+}
+
+async function connect(){
+  stopDemo();
+  if (!navigator.bluetooth){ toast('Bluetooth not available here. Use Chrome on the tablet.'); log('navigator.bluetooth missing (needs Chrome on Android over HTTPS).'); return; }
+  try{
+    const dev = await navigator.bluetooth.requestDevice({acceptAllDevices:true, optionalServices:OBD_SERVICES});
+    await attach(dev);
+  }catch(err){
+    log('Connect failed: '+err.message);
+    setConn('err','Tap to retry');
+    if (err.name!=='NotFoundError') toast(err.message);
+  }
+}
+// Try to reconnect silently to an adapter used before (works where Chrome supports getDevices)
+async function autoReconnect(){
+  if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return;
+  try{
+    const devs = await navigator.bluetooth.getDevices();
+    if (!devs.length) return;
+    log('Looking for saved adapter '+(devs[0].name||''));
+    setConn('busy','Looking for adapter…');
+    await attach(devs[0]);
+  }catch(err){ log('Auto-reconnect: '+err.message); setConn('', 'Tap to connect'); }
+}
+let retryTimer=null;
+function onDisconnected(){
+  running=false; rxChar=txChar=null;
+  setConn('err','Disconnected, retrying');
+  log('Adapter disconnected');
+  clearTimeout(retryTimer);
+  retryTimer=setTimeout(async ()=>{
+    if (!device || demo) return;
+    try{ await attach(device); }catch(e){ log('Reconnect failed: '+e.message); setConn('err','Tap to reconnect'); }
+  }, 3000);
+}
+function disconnect(){
+  running=false; clearTimeout(retryTimer);
+  if (device){ device.removeEventListener('gattserverdisconnected', onDisconnected); if (device.gatt.connected) device.gatt.disconnect(); }
+  device=null; rxChar=txChar=null;
+  setConn('', 'Tap to connect');
+}
+
+/* ---------- demo mode ---------- */
+function startDemo(){
+  disconnect(); demo=true; setConn('demo','Demo mode');
+  let t=0; V.coolantC=40; V.cvtC=35; V.volts=14.2; V.iatC=16;
+  demoTimer=setInterval(()=>{
+    t+=0.25;
+    const target = 35 + 30*Math.sin(t/14) + 12*Math.sin(t/3.7);
+    const kmh = Math.max(0, target*1.609);
+    V.speedKmh = V.speedKmh==null?0: V.speedKmh + (kmh - V.speedKmh)*0.15;
+    V.rpm = V.speedKmh<2 ? 700 + Math.random()*30 : 1100 + V.speedKmh*14 + 300*Math.max(0,Math.sin(t/3.7));
+    V.loadPct = Math.max(12, Math.min(85, 20 + 40*Math.max(0,Math.cos(t/3.7)) + Math.random()*4));
+    V.mafGs = 2.5 + V.rpm/1000 * V.loadPct/100 * 9;
+    V.coolantC = Math.min(92, V.coolantC + 0.06);
+    V.cvtC = Math.min(95, V.cvtC + 0.05);
+    V.volts = 14.1 + Math.random()*0.2;
+    integrateTrip(); render();
+  }, 250);
+  requestWake();
+  toast('Demo mode: fake data');
+}
+function stopDemo(){
+  if (!demo) return;
+  demo=false; clearInterval(demoTimer);
+  Object.keys(V).forEach(k=>V[k]=null); resetTrip(); render();
+  setConn('', 'Tap to connect');
+}
+function resetTrip(){ trip.miles=0; trip.gallons=0; trip.last=null; render(); }
+
+/* ---------- screen wake lock ---------- */
+let wakeLock=null;
+async function requestWake(){
+  try{ if ('wakeLock' in navigator && !wakeLock){ wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release',()=>wakeLock=null); } }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && (running||demo)) requestWake(); });
+
+/* ---------- app launcher (Android intents from Chrome) ---------- */
+function intentUrl(pkg){
+  return `intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${pkg};end`;
+}
+function updateLinks(){
+  document.querySelectorAll('nav.dock a[data-pkg]').forEach(a=>a.href=intentUrl(a.dataset.pkg));
+  const hur = S.mapApp==='hur';
+  $('mapLink').href = intentUrl(hur ? 'gb.xxy.hr' : 'com.google.android.apps.maps');
+  $('mapLink').setAttribute('aria-label', hur ? 'Android Auto' : 'Google Maps');
+  $('mapLabel').textContent = hur ? 'Android Auto' : 'Maps';
+}
+
+/* ---------- settings dialog wiring ---------- */
+const fieldMap = { sUnitsSpeed:'speedUnit', sUnitsTemp:'tempUnit', sMapApp:'mapApp', sAccent:'accent',
+  sCoolWarn:'coolWarn', sCoolHot:'coolHot', sCvtWarn:'cvtWarn', sCvtHot:'cvtHot',
+  sCvtHeader:'cvtHeader', sCvtPid:'cvtPid', sCvtOffset:'cvtOffset', sCvtOn:'cvtOn' };
+function fillForm(){
+  for (const [id,key] of Object.entries(fieldMap)){
+    const el=$(id); el.value = key==='cvtOn' ? (S.cvtOn?'1':'0') : S[key];
+  }
+}
+for (const [id,key] of Object.entries(fieldMap)){
+  $(id).addEventListener('change', e=>{
+    let v=e.target.value;
+    if (['coolWarn','coolHot','cvtWarn','cvtHot','cvtOffset'].includes(key)) v=Number(v);
+    if (key==='cvtOn') v = v==='1';
+    if (key==='cvtHeader'||key==='cvtPid'){ v=v.trim().toUpperCase(); cvtFails=0; }
+    S[key]=v; saveSettings(); applyLook(); updateLinks(); render();
+  });
+}
+function applyLook(){
+  document.documentElement.style.setProperty('--accent', S.accent);
+  document.body.classList.toggle('night', !!S.night);
+}
+
+$('settingsBtn').onclick = ()=>{ fillForm(); $('settings').showModal(); };
+$('obdPill').onclick = ()=>{ if (txChar) { fillForm(); $('settings').showModal(); } else connect(); };
+$('connectBtn').onclick = ()=>{ $('settings').close(); connect(); };
+$('disconnectBtn').onclick = ()=>{ stopDemo(); disconnect(); log('Disconnected by user'); };
+$('demoBtn').onclick = ()=>{ $('settings').close(); startDemo(); };
+$('resetTripBtn').onclick = ()=>{ resetTrip(); toast('Trip reset'); };
+$('nightBtn').onclick = ()=>{ S.night=!S.night; saveSettings(); applyLook(); };
+
+/* ---------- clock + network ---------- */
+function tick(){ $('clock').textContent = new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}).replace(/\s?[AP]M/i,''); }
+function net(){ $('netText').textContent = navigator.onLine ? 'Online' : 'Offline'; }
+setInterval(tick, 5000); tick();
+window.addEventListener('online',net); window.addEventListener('offline',net); net();
+
+/* ---------- start ---------- */
+applyLook(); updateLinks(); render();
+if (new URLSearchParams(location.search).has('demo')) startDemo(); else autoReconnect();
+if ('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
