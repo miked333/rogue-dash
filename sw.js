@@ -1,6 +1,6 @@
 // Keeps Rogue Dash working with no internet. Always tries the network first,
 // so updates you push to GitHub show up the next time the tablet is online.
-const CACHE = 'rogue-dash-v7';
+const CACHE = 'rogue-dash-v8';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -104,6 +104,7 @@ nav.dock svg{width:34px;height:34px;flex:none}
 dialog{background:#141820;color:var(--text);border:1px solid #2A313C;border-radius:24px;padding:0;width:min(680px,94vw);max-height:90vh}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 .dlg{padding:26px 28px;display:flex;flex-direction:column;gap:18px;overflow:auto;max-height:90vh;-webkit-user-select:text;user-select:text}
+.dlg > *{flex-shrink:0}  /* keep sections at full height; the panel scrolls instead */
 .dlg h2{margin:0;font-size:26px}
 .dlg h3{margin:8px 0 0;font-size:15px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase}
 .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -113,7 +114,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .btn{background:var(--panel);border:none;border-radius:14px;padding:14px 20px;font-size:17px;font-weight:600;min-height:48px;cursor:pointer}
 .btn.primary{background:var(--accent);color:#0E1116}
 .note{font-size:14px;color:var(--muted);line-height:1.45;margin:0}
-.log{background:#0A0C10;border-radius:12px;padding:12px;font:13px/1.4 ui-monospace,monospace;color:#AAB4C0;height:140px;overflow:auto;white-space:pre-wrap}
+.log{background:#0A0C10;border-radius:12px;padding:12px;font:13px/1.4 ui-monospace,monospace;color:#AAB4C0;height:min(340px,45vh);overflow:auto;white-space:pre-wrap;word-break:break-all}
 .tile .val{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile.accentbar .bar i{background:var(--accent)}
 .tile.good .lab .st{color:var(--ok)}
@@ -239,6 +240,11 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <p class="note">These defaults are the values commonly used for Nissan CVTs. If the CVT tile stays at "--" while connected, the car isn't answering this request, so copy the connection log and send it to me.</p>
 
     <h3>Connection log</h3>
+    <div class="btns">
+      <button type="button" class="btn primary" id="copyLogBtn">Copy log</button>
+      <button type="button" class="btn" id="clearLogBtn">Clear log</button>
+    </div>
+    <p class="note">Copy log puts the whole log on the clipboard so you can paste it into a message. The box below scrolls.</p>
     <div class="log" id="log"></div>
 
     <div class="btns">
@@ -899,6 +905,14 @@ $('connectAllBtn').onclick = ()=>{ $('settings').close(); connect(true); };
 $('disconnectBtn').onclick = ()=>{ stopDemo(); disconnect(); log('Disconnected by user'); };
 $('demoBtn').onclick = ()=>{ $('settings').close(); startDemo(); };
 $('resetTripBtn').onclick = ()=>{ resetTrip(); toast('Trip reset'); };
+$('copyLogBtn').onclick = async ()=>{
+  const text = 'Rogue Dash log\n' + logEl.textContent;
+  try{ await navigator.clipboard.writeText(text); toast('Log copied. Paste it into a message.'); }
+  catch(e){ // fallback: select the text so it can be copied by hand
+    const r=document.createRange(); r.selectNodeContents(logEl); const s=getSelection(); s.removeAllRanges(); s.addRange(r);
+    toast('Text selected. Tap Copy in the menu.'); }
+};
+$('clearLogBtn').onclick = ()=>{ logEl.textContent=''; };
 $('nightBtn').onclick = ()=>{ S.night=!S.night; saveSettings(); applyLook(); };
 $('scanBtn').onclick = scanCar;
 $('readCodesBtn').onclick = readCodes;
