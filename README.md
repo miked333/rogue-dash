@@ -39,6 +39,22 @@ Don't pair the adapter in Android's Bluetooth settings. Rogue Dash connects to i
 
 After the first time, Rogue Dash tries to reconnect on its own when it opens. If your version of Chrome doesn't allow that, just tap the pill at the top.
 
+## Stay connected (no picker every time)
+
+By default, Chrome forgets a web page's Bluetooth permission when the page closes. Two Chrome settings on the tablet make it remember the adapter:
+
+1. In Chrome on the tablet, type `chrome://flags` in the address bar.
+2. Search for **Use the new permissions backend for Web Bluetooth** and set it to **Enabled**.
+3. Search for **Experimental Web Platform features** and set it to **Enabled**.
+4. Tap **Relaunch**.
+5. Open Rogue Dash and connect once with the picker.
+
+After that, Rogue Dash reconnects on its own when it opens, when you switch back to it, and when the car starts with the dashboard already open. It waits up to two minutes for the adapter to wake up.
+
+To check it's working, open **Settings → Connection log**. "Looking for remembered adapter OBDLink CX" means it's working. "Chrome setting not turned on" means a setting didn't take, so recheck steps 2–4.
+
+The picker now lists only OBDLink adapters, so it's short even without these settings. If the CX ever doesn't appear, use **Connect (show all devices)** in Settings.
+
 ## 4. Make it feel built-in
 
 **Switching apps in split screen.** The left side of the screen holds one app at a time, and the dashboard stays on the right:

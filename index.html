@@ -187,6 +187,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <h3>Connection</h3>
     <div class="btns">
       <button type="button" class="btn primary" id="connectBtn">Connect OBD adapter</button>
+      <button type="button" class="btn" id="connectAllBtn">Connect (show all devices)</button>
       <button type="button" class="btn" id="disconnectBtn">Disconnect</button>
       <button type="button" class="btn" id="demoBtn">Demo mode</button>
     </div>
@@ -301,7 +302,7 @@ function econ(mpg){ // returns [value, unit]
 function hms(ms){ if (ms==null) return '--'; const s=Math.floor(ms/1000), h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return h? `${h}:${String(m).padStart(2,'0')}` : `${m}:${String(x).padStart(2,'0')}`; }
 function tempState(c, warnF, hotF){ if (c==null) return null; const f=cToF(c); return f>=hotF ? 'hot' : f>=warnF ? 'warn' : null; }
 const gph = () => V.mafGs==null ? null : V.mafGs*3600/(14.7*2790);   // gasoline, stoich 14.7:1, ~2,790 g per US gallon
-const tripMpg = () => trip.gallons > 0.002 ? trip.miles/trip.gallons : null;
+const tripMpg = () => (trip.miles >= 0.2 && trip.gallons > 0.002) ? trip.miles/trip.gallons : null;  // wait for 0.2 mi so idling doesn't show a silly number
 function instMpg(){ const g=gph(); if (g==null || V.speedKmh==null) return null; if (V.speedKmh<3) return 0; return V.speedKmh*0.621371/Math.max(g,0.05); }
 
 /* ---------- gauge catalog ----------
@@ -491,7 +492,7 @@ async function readPid(pid){
   if (b && b.length) { PIDS[pid](b); }
   else if (/NODATA|\?|ERROR/.test(clean(r))) { unsupported.add(pid); log(`PID 01${pid} not supported (${clean(r)})`); }
 }
-let cvtFails=0;
+let cvtFails=0, cvtLogged=false;
 async function readCvt(){
   if (!S.cvtOn || cvtFails>=5) return;
   await send('ATSH'+S.cvtHeader);
@@ -499,7 +500,13 @@ async function readCvt(){
   const r = await send(pid, 1500);
   await send('ATSH7DF');
   const b = bytesAfter(r, '6'+pid.slice(1));
-  if (b && b.length){ V.cvtC = b[0]-Number(S.cvtOffset); cvtFails=0; }
+  if (!cvtLogged){ log(`CVT ${pid} @ ${S.cvtHeader} raw → ${clean(r)}`); cvtLogged=true; }
+  if (b && b.length){
+    const c = b[0]-Number(S.cvtOffset);
+    // a 0x00 byte (or anything outside -30..160 °C) means this isn't really the CVT temperature
+    if (b[0]===0 || c < -30 || c > 160){ V.cvtC=null; cvtFails++; if (cvtFails===5) log(`CVT answer looks wrong (${clean(r)}). Stopped asking; send me this log.`); }
+    else { V.cvtC = c; cvtFails=0; }
+  }
   else { cvtFails++; if (cvtFails===5) log(`CVT request ${pid} @ ${S.cvtHeader} got no answer (${clean(r)}). Stopped asking; check settings.`); }
 }
 async function readVolts(){
@@ -564,11 +571,14 @@ async function attach(dev){
   pollLoop();
 }
 
-async function connect(){
+async function connect(showAll){
   stopDemo();
   if (!navigator.bluetooth){ toast('Bluetooth not available here. Use Chrome on the tablet.'); log('navigator.bluetooth missing (needs Chrome on Android over HTTPS).'); return; }
   try{
-    const dev = await navigator.bluetooth.requestDevice({acceptAllDevices:true, optionalServices:OBD_SERVICES});
+    // Only list OBDLink adapters, so the picker is short. "Show all" lists every nearby device.
+    const opts = showAll ? {acceptAllDevices:true, optionalServices:OBD_SERVICES}
+                         : {filters:[{namePrefix:'OBDLink'},{namePrefix:'OBDII'},{namePrefix:'OBD'}], optionalServices:OBD_SERVICES};
+    const dev = await navigator.bluetooth.requestDevice(opts);
     await attach(dev);
   }catch(err){
     log('Connect failed: '+err.message);
@@ -576,16 +586,38 @@ async function connect(){
     if (err.name!=='NotFoundError') toast(err.message);
   }
 }
+/* Reconnect without the picker. Needs Chrome to remember the adapter between visits:
+   see "Stay connected" in the README (two Chrome settings on the tablet). */
+let autoBusy=false;
 async function autoReconnect(){
-  if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return;
-  try{
-    const devs = await navigator.bluetooth.getDevices();
-    if (!devs.length) return;
-    log('Looking for saved adapter '+(devs[0].name||''));
-    setConn('busy','Looking for adapter…');
-    await attach(devs[0]);
-  }catch(err){ log('Auto-reconnect: '+err.message); setConn('', 'Tap to connect'); }
+  if (autoBusy) return; autoBusy=true;
+  try{ await autoReconnectInner(); } finally { autoBusy=false; }
 }
+async function autoReconnectInner(){
+  if (!navigator.bluetooth || !navigator.bluetooth.getDevices){
+    log('Auto-reconnect unavailable: Chrome setting not turned on (see README, "Stay connected").'); return;
+  }
+  let devs=[];
+  try{ devs = await navigator.bluetooth.getDevices(); }catch(e){ log('getDevices: '+e.message); return; }
+  const dev = devs.find(d=>(d.name||'').startsWith('OBD')) || devs[0];
+  if (!dev){ log('No remembered adapter yet. Connect once with the picker.'); return; }
+  setConn('busy','Looking for adapter…'); log('Looking for remembered adapter '+(dev.name||''));
+  try{ await attach(dev); return; }catch(e){ log('Direct reconnect: '+e.message); }
+  // Not reachable yet (car just started?): wait until the adapter is heard, then connect.
+  if (dev.watchAdvertisements){
+    const ac = new AbortController();
+    const giveUp = setTimeout(()=>{ ac.abort(); if(!txChar) setConn('', 'Tap to connect'); }, 120000);
+    dev.addEventListener('advertisementreceived', async ()=>{
+      if (txChar) return;
+      ac.abort(); clearTimeout(giveUp);
+      try{ await attach(dev); }catch(e){ log('Reconnect failed: '+e.message); setConn('err','Tap to reconnect'); }
+    }, {once:true});
+    try{ await dev.watchAdvertisements({signal:ac.signal}); log('Waiting for adapter to wake up…'); }
+    catch(e){ log('watchAdvertisements: '+e.message); setConn('', 'Tap to connect'); }
+  } else setConn('', 'Tap to connect');
+}
+// try again when the app comes back to the screen (e.g. after switching apps or waking the tablet)
+document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible' && !txChar && !demo) autoReconnect(); });
 let retryTimer=null;
 function onDisconnected(){
   running=false; rxChar=txChar=null;
@@ -861,8 +893,9 @@ function applyLook(){
 }
 
 $('settingsBtn').onclick = ()=>{ fillForm(); $('settings').showModal(); };
-$('obdPill').onclick = ()=>{ if (txChar) { fillForm(); $('settings').showModal(); } else connect(); };
-$('connectBtn').onclick = ()=>{ $('settings').close(); connect(); };
+$('obdPill').onclick = ()=>{ if (txChar) { fillForm(); $('settings').showModal(); } else connect(false); };
+$('connectBtn').onclick = ()=>{ $('settings').close(); connect(false); };
+$('connectAllBtn').onclick = ()=>{ $('settings').close(); connect(true); };
 $('disconnectBtn').onclick = ()=>{ stopDemo(); disconnect(); log('Disconnected by user'); };
 $('demoBtn').onclick = ()=>{ $('settings').close(); startDemo(); };
 $('resetTripBtn').onclick = ()=>{ resetTrip(); toast('Trip reset'); };
