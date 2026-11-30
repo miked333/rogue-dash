@@ -230,14 +230,24 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <label class="field">CVT fluid hot at<input id="sCvtHot" type="number" inputmode="numeric"></label>
     </div>
 
-    <h3>Nissan CVT temperature (advanced)</h3>
+    <h3>Nissan CVT temperature</h3>
     <div class="row2">
-      <label class="field">Module header<input id="sCvtHeader" type="text"></label>
-      <label class="field">Request (mode 22 PID)<input id="sCvtPid" type="text"></label>
-      <label class="field">Formula offset (°C = A − offset)<input id="sCvtOffset" type="number"></label>
+      <label class="field">Method<select id="sCvtMethod">
+        <option value="auto">Automatic (find one that works)</option>
+        <option value="m1">1: Request 22 11 03</option>
+        <option value="m2">2: Request 21 01 (sensor table)</option>
+        <option value="m3">3: Diagnostic session + 22 11 03</option>
+        <option value="custom">Custom (fields below)</option>
+      </select></label>
       <label class="field">Enabled<select id="sCvtOn"><option value="1">On</option><option value="0">Off</option></select></label>
     </div>
-    <p class="note">These defaults are the values commonly used for Nissan CVTs. If the CVT tile stays at "--" while connected, the car isn't answering this request, so copy the connection log and send it to me.</p>
+    <div class="btns"><button type="button" class="btn primary" id="cvtTestBtn">Test all CVT methods now</button></div>
+    <p class="note" id="cvtNote">Automatic tries each known Nissan method and keeps the first one that gives a believable temperature. "Test all" runs every method once with the engine running and records the raw answers in the connection log.</p>
+    <div class="row2">
+      <label class="field">Custom: module header<input id="sCvtHeader" type="text"></label>
+      <label class="field">Custom: request (mode 22)<input id="sCvtPid" type="text"></label>
+      <label class="field">Custom: °C = A − offset<input id="sCvtOffset" type="number"></label>
+    </div>
 
     <h3>Connection log</h3>
     <div class="btns">
@@ -262,7 +272,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 const DEFAULTS = {
   speedUnit:'mph', tempUnit:'F', mapApp:'maps', accent:'#4CC2FF', night:false,
   coolWarn:225, coolHot:235, cvtWarn:210, cvtHot:230,
-  cvtOn:true, cvtHeader:'7E1', cvtPid:'221103', cvtOffset:50,
+  cvtOn:true, cvtMethod:'auto', cvtFound:null, cvtHeader:'7E1', cvtPid:'221103', cvtOffset:50,
   tiles:['coolant','cvt','volts','mpgTrip','iat','load'],
   tankGal:14.5, supported:null, linkOpt:{}, openBeside:true, recent:[]
 };
@@ -498,23 +508,75 @@ async function readPid(pid){
   if (b && b.length) { PIDS[pid](b); }
   else if (/NODATA|\?|ERROR/.test(clean(r))) { unsupported.add(pid); log(`PID 01${pid} not supported (${clean(r)})`); }
 }
-let cvtFails=0, cvtLogged=false;
-async function readCvt(){
-  if (!S.cvtOn || cvtFails>=5) return;
-  await send('ATSH'+S.cvtHeader);
-  const pid = S.cvtPid.toUpperCase();
-  const r = await send(pid, 1500);
-  await send('ATSH7DF');
-  const b = bytesAfter(r, '6'+pid.slice(1));
-  if (!cvtLogged){ log(`CVT ${pid} @ ${S.cvtHeader} raw → ${clean(r)}`); cvtLogged=true; }
-  if (b && b.length){
-    const c = b[0]-Number(S.cvtOffset);
-    // a 0x00 byte (or anything outside -30..160 °C) means this isn't really the CVT temperature
-    if (b[0]===0 || c < -30 || c > 160){ V.cvtC=null; cvtFails++; if (cvtFails===5) log(`CVT answer looks wrong (${clean(r)}). Stopped asking; send me this log.`); }
-    else { V.cvtC = c; cvtFails=0; }
-  }
-  else { cvtFails++; if (cvtFails===5) log(`CVT request ${pid} @ ${S.cvtHeader} got no answer (${clean(r)}). Stopped asking; check settings.`); }
+/* ---------- Nissan CVT temperature ----------
+   The transmission computer (address 7E1, answers from 7E9) isn't covered by standard OBD,
+   so each method is a known Nissan request plus a formula. */
+// join a multi-frame CAN answer ("03C" / "0:61..." / "1:...") and return the bytes after `prefix`
+function payload(resp, prefix){
+  const lines = resp.toUpperCase().split(/[\r\n]+/).map(l=>l.replace(/\s/g,''))
+    .filter(l=>l && !/SEARCHING|^[0-9A-F]{3}$/.test(l)).map(l=>l.replace(/^[0-9A-F]:/,''));
+  const all = lines.join(''); const i = all.indexOf(prefix); if (i<0) return null;
+  const hex = all.slice(i+prefix.length).match(/^[0-9A-F]*/)[0];
+  const out=[]; for (let k=0;k+1<hex.length;k+=2) out.push(parseInt(hex.substr(k,2),16));
+  return out;
 }
+// Nissan sensor-voltage → °C curve (as used for JF016E/JF017E CVTs in Torque); x = raw byte
+const nissanCurve = x => 0.000000002344*x**5 - 0.000001387*x**4 + 0.0003193*x**3 - 0.03501*x**2 + 2.302*x - 36.6;
+const CVT_METHODS = {
+  m1:{ name:'22 11 03', steps:['ATSH7E1'], req:'221103', prefix:'621103', calc:b=>b.length? b[0]-50 : null },
+  m2:{ name:'21 01 byte 30', steps:['ATSH7E1'], req:'2101', prefix:'6101', calc:b=>b.length>29? nissanCurve(b[29]) : null },
+  m3:{ name:'session + 22 11 03', steps:['ATSH7E1','10C0'], req:'221103', prefix:'621103', calc:b=>b.length? b[0]-50 : null },
+};
+function customMethod(){
+  const pid=(S.cvtPid||'').toUpperCase();
+  return { name:'custom', steps:['ATSH'+S.cvtHeader], req:pid, prefix:'6'+pid.slice(1), calc:b=>b.length? b[0]-Number(S.cvtOffset) : null };
+}
+const plausible = c => c!=null && isFinite(c) && c > -30 && c < 150;
+async function runCvtMethod(m){
+  for (const s of m.steps) await send(s, 2000);
+  const r = await send(m.req, 3000);
+  await send('ATSH7DF');
+  const b = payload(r, m.prefix);
+  const c = b ? m.calc(b) : null;
+  return { raw: clean(r), bytes:b, c };
+}
+let cvtFails=0, autoIdx=0;
+const AUTO_ORDER = ['m2','m3','m1'];
+async function readCvt(){
+  if (!S.cvtOn || cvtFails>=6) return;
+  let key = S.cvtMethod || 'auto';
+  if (key==='auto') key = S.cvtFound || AUTO_ORDER[autoIdx % AUTO_ORDER.length];
+  const m = key==='custom' ? customMethod() : CVT_METHODS[key];
+  if (!m) return;
+  const res = await runCvtMethod(m);
+  if (plausible(res.c) && !(res.bytes && res.bytes.length===1 && res.bytes[0]===0)){
+    V.cvtC = res.c; cvtFails=0;
+    if ((S.cvtMethod||'auto')==='auto' && S.cvtFound!==key){ S.cvtFound=key; saveSettings(); log(`CVT: method ${m.name} works (${res.c.toFixed(0)} °C). Using it from now on.`); }
+  } else {
+    V.cvtC = null;
+    log(`CVT ${m.name} → ${res.raw}${res.c!=null?` (= ${res.c.toFixed(1)} °C, not believable)`:''}`);
+    if ((S.cvtMethod||'auto')==='auto'){
+      if (S.cvtFound===key){ S.cvtFound=null; saveSettings(); }
+      autoIdx++;
+      if (autoIdx >= AUTO_ORDER.length*2){ cvtFails=6; log('CVT: no method gave a believable reading. Copy this log and send it to me.'); }
+    } else if (++cvtFails===6) log(`CVT method ${m.name} isn't working. Try Automatic, or send me this log.`);
+  }
+}
+async function testAllCvt(){
+  if (!txChar){ toast('Connect to the car first'); return; }
+  $('cvtNote').textContent = 'Testing… (about 10 seconds)';
+  const lines=[];
+  for (const [k,m] of [...Object.entries(CVT_METHODS), ['custom', customMethod()]]){
+    try{
+      const res = await runCvtMethod(m);
+      const msg = `CVT test ${k} (${m.name}) → ${res.raw} ` + (res.bytes? `[${res.bytes.length} bytes]` : '[no match]') + (res.c!=null? ` = ${res.c.toFixed(1)} °C` : '');
+      log(msg); lines.push(`${k}: ${res.c!=null && plausible(res.c) ? res.c.toFixed(0)+' °C' : 'no good'}`);
+    }catch(e){ log(`CVT test ${k} error: ${e.message}`); }
+  }
+  $('cvtNote').textContent = 'Results: ' + lines.join(' · ') + '. Full details are in the connection log; copy it and send it to me.';
+  cvtFails=0; autoIdx=0;
+}
+
 async function readVolts(){
   const r = clean(await send('ATRV'));
   const m = r.match(/(\d+\.\d)V?/); if (m) V.volts = parseFloat(m[1]);
@@ -536,7 +598,7 @@ async function pollLoop(){
       await readPid('0D'); await readPid('0C');
       if (i%2===0) for (const p of need.fast) await readPid(p);
       if (i%10===0){ for (const p of need.slow) await readPid(p); if (need.volts) await readVolts(); }
-      if (need.cvt && i%20===5) await readCvt();
+      if (need.cvt && i%(V.cvtC==null?8:20)===5) await readCvt();
       integrateTrip(); render(); i++;
     }catch(err){ log('Read error: '+err.message); await new Promise(r=>setTimeout(r,500)); if(!device||!device.gatt.connected) break; }
   }
@@ -876,7 +938,7 @@ function buildPickers(){
     label.appendChild(sel); wrap.appendChild(label);
   }
 }
-const fieldMap = { sOpenBeside:'openBeside', sUnitsSpeed:'speedUnit', sUnitsTemp:'tempUnit', sMapApp:'mapApp', sAccent:'accent',
+const fieldMap = { sCvtMethod:'cvtMethod', sOpenBeside:'openBeside', sUnitsSpeed:'speedUnit', sUnitsTemp:'tempUnit', sMapApp:'mapApp', sAccent:'accent',
   sCoolWarn:'coolWarn', sCoolHot:'coolHot', sCvtWarn:'cvtWarn', sCvtHot:'cvtHot',
   sCvtHeader:'cvtHeader', sCvtPid:'cvtPid', sCvtOffset:'cvtOffset', sCvtOn:'cvtOn', sTank:'tankGal' };
 const NUMERIC = ['coolWarn','coolHot','cvtWarn','cvtHot','cvtOffset','tankGal'];
@@ -889,7 +951,8 @@ for (const [id,key] of Object.entries(fieldMap)){
     let v=e.target.value;
     if (NUMERIC.includes(key)) v=Number(v);
     if (key==='cvtOn' || key==='openBeside') v = v==='1';
-    if (key==='cvtHeader'||key==='cvtPid'){ v=v.trim().toUpperCase(); cvtFails=0; }
+    if (key==='cvtHeader'||key==='cvtPid'){ v=v.trim().toUpperCase(); }
+    if (key.startsWith('cvt')){ cvtFails=0; autoIdx=0; }
     S[key]=v; saveSettings(); applyLook(); updateLinks(); render();
   });
 }
@@ -905,6 +968,7 @@ $('connectAllBtn').onclick = ()=>{ $('settings').close(); connect(true); };
 $('disconnectBtn').onclick = ()=>{ stopDemo(); disconnect(); log('Disconnected by user'); };
 $('demoBtn').onclick = ()=>{ $('settings').close(); startDemo(); };
 $('resetTripBtn').onclick = ()=>{ resetTrip(); toast('Trip reset'); };
+$('cvtTestBtn').onclick = testAllCvt;
 $('copyLogBtn').onclick = async ()=>{
   const text = 'Rogue Dash log\n' + logEl.textContent;
   try{ await navigator.clipboard.writeText(text); toast('Log copied. Paste it into a message.'); }

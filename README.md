@@ -116,7 +116,7 @@ In split screen, only tiles 1–4 show.
 - **"Bluetooth not available":** you're not in Chrome, or the address doesn't start with `https://`.
 - **Adapter isn't in the list:** make sure the key is ON and the CX's light is on, and that no other app (such as the OBDLink app) is connected to it.
 - **"No answer from the car":** turn the key to ON or start the engine, then tap Connect again.
-- **CVT tile stays at "--":** the transmission isn't answering the default request (header `7E1`, request `221103`, formula A − 50). Open **Settings**, copy the **Connection log**, and send it to me. I'll work out the right request for your car.
+- **CVT tile stays at "--":** with the engine running, open **Settings → Nissan CVT temperature** and tap **Test all CVT methods now**. Then copy the connection log and send it to me. With the method set to Automatic, the dashboard also tries each method on its own and keeps the first one that works.
 - **An app button opens the Play Store instead of the app:** open **Settings**, then **App buttons**, switch that app to the next option (B, then C) and try the button again. If none work for an app, add it to Samsung's **Apps edge** panel instead (Settings, then Display, then Edge panels). Then swipe in from the screen edge to open it from anywhere.
 - **Any other problem:** the connection log in Settings shows exactly what the adapter said. Send me a screenshot of it.
 
